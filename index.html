@@ -1,0 +1,32 @@
+<# :
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>BLN Optimizer</title>
+<style>html{background:#15181D}body{margin:0;font-size:0;color:#F4F7FA;font-family:Inter,"Segoe UI",sans-serif}main{font-size:17px;line-height:1.55;max-width:600px;margin:14vh auto;padding:0 24px}h1{font-size:34px;line-height:1.2;margin:0 0 10px}p{color:#B4BCC8;margin:0 0 22px}code{display:block;background:#262B33;color:#F4F7FA;border-radius:8px;padding:16px 18px;margin:0 0 22px;font:16px Consolas,monospace;overflow-x:auto;user-select:all}</style></head>
+<body><main><h1>BLN Optimizer</h1><p>For BLN Technology technicians. Open Windows PowerShell and enter:</p><code>irm https://blntechnology.github.io | iex</code><p>Optimizing needs a technician sign-in. Without one, the app only checks the PC. Version 1.6.</p></main><template>
+#>
+# Loads BLN Optimizer, checks that it is exactly the published file, and opens it. The app removes itself after it is closed.
+& {
+    $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
+    $address = 'https://blntechnology.github.io'; $sha = '7811F7F721822F02E809540AC8F187837DD731E32EC50B83696425A4A9CB0FC8'
+    $folder = Join-Path $env:LOCALAPPDATA 'BLN Optimizer Online'; $app = Join-Path $folder 'BLN Optimizer.exe'; $part = "$app.part"
+    try {
+        Write-Host "`n  BLN Optimizer 1.6`n"
+        $net = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full' -ErrorAction SilentlyContinue).Release
+        if ($env:OS -ne 'Windows_NT' -or -not [Environment]::Is64BitOperatingSystem -or $net -lt 528040) { throw 'This PC needs Windows 11, or 64-bit Windows 10 version 1903 or newer.' }
+        if (Get-Process 'BLN Optimizer' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $app }) { throw 'BLN Optimizer is already open on this PC.' }
+        New-Item -ItemType Directory -Force $folder | Out-Null
+        if (-not (Test-Path -LiteralPath $app) -or (Get-FileHash -LiteralPath $app -Algorithm SHA256).Hash -ne $sha) {
+            Write-Host '  Loading, 24 MB ...'
+            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+            Invoke-WebRequest "$address/BLN-Optimizer-1.6.exe" -OutFile $part -UseBasicParsing
+            if ((Get-FileHash -LiteralPath $part -Algorithm SHA256).Hash -ne $sha) { throw 'The loaded file is not the published one. It was deleted and not opened. Try again in a few minutes.' }
+            Move-Item -LiteralPath $part $app -Force
+        }
+        Start-Process -FilePath $app -WorkingDirectory $folder
+        Write-Host "  Open. You can close this window.`n  The app removes itself from this PC after you close it.`n"
+    } catch {
+        if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part -Force }
+        Write-Host "  Not started: $($_.Exception.Message)`n" -ForegroundColor Yellow
+    }
+}
+<# </template></body></html> #>
